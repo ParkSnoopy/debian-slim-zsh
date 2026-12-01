@@ -24,9 +24,9 @@ Desktop sockets, devices, and extra capabilities are optional outside the deskto
       - [Wayland](#wayland)
       - [X11](#x11)
     - [Minimal bare container](#minimal-bare-container)
-- [Back up and migrate](#back-up-and-migrate)
-  - [Archive the workspace](#archive-the-workspace)
-  - [Restore into a replacement](#restore-into-a-replacement)
+- [Back up and restore](#back-up-and-restore)
+  - [Back up](#back-up)
+  - [Restore](#restore)
 - [Install your preferred tools](#install-your-preferred-tools)
 - [User help](docs/USER_HELP.md)
 
@@ -89,9 +89,7 @@ podman run -it \
   --userns=keep-id:uid=1000,gid=1000 --user=0:0 \
   --group-add keep-groups \
   --workdir /home/admin/host \
-  --volume debian-workspace-home:/home/admin \
   --volume "$PWD:/home/admin/host" \
-  --volume debian-workspace-storage:/var/lib/containers \
   --mount "type=bind,src=${XDG_RUNTIME_DIR:?Set XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-1},dst=/run/user/1000/wayland-1,ro=true" \
   --mount "type=bind,src=${XDG_RUNTIME_DIR}/pipewire-0,dst=/run/user/1000/pipewire-0,ro=true" \
   --mount "type=bind,src=${XDG_RUNTIME_DIR}/pulse/native,dst=/run/user/1000/pulse/native,ro=true" \
@@ -156,7 +154,7 @@ podman run -it \
   /usr/local/bin/as-admin /usr/bin/tmux -2u
 ```
 
-Choose one of the display examples, which share a container name and volumes.  
+Choose one of the display examples. Both use the `debian-workspace` container name.  
 Install client libraries inside with `~/init.sh install display-clients`.  
 Install application-specific drivers and toolkits separately.  
 For nested containers, see [Podman in Podman](docs/USER_HELP.md#podman-in-podman).  
@@ -168,9 +166,8 @@ Use Podman's `Ctrl-p`, `Ctrl-q` to detach without stopping it.
 Attach with `podman attach debian-workspace`.  
 Resume with `podman start -ai debian-workspace`.  
 
-Packages persist until container removal.  
-Named home/storage volumes survive removal.  
-Reuse volumes with the same user mapping and storage configuration.  
+Packages and home files persist until container removal.  
+To keep nested container storage across removals, add a named volume at `/var/lib/containers`.  
 
 ### Minimal bare container
 
@@ -199,26 +196,28 @@ On SELinux, add `:Z` only for a dedicated project folder, not your whole home.
 For FUSE, add `--device /dev/fuse` and install its tools inside.  
 Host device permissions and security policy still apply.  
 
-# Back up and migrate
+# Back up and restore
 
-Restore home and Debian package state while retaining the replacement's s6-overlay and existing `/usr/local` files.  
+Restore home and Debian package state while retaining the destination container's s6-overlay and existing `/usr/local` files.  
 Other paths receive missing files only.  
 Destination-only files remain.  
 See [migration verification limits](docs/USER_HELP.md#verification-limits).  
 
-## Archive the workspace
+## Back up
 
-Run as `admin` inside the source container, from `/home/admin/host`.  
+Run as `admin` inside the source container from `/home/admin/host`.  
 Stop application writers and inner containers.  
 Do not change packages during backup.  
 This is not an atomic snapshot.  
 Back up databases separately.  
 Install `zstd` in both containers: `sudo apt-get update && sudo apt-get install -y zstd`.  
 
-Optional cache cleanup for installed tools only, with custom sccache paths adjusted:  
+Optional cache cleanup before archiving (skips `$PWD` and virtual filesystems, then restores APT's cache directories):  
 
 ```bash
-sudo find / -type d -name '*cache*' -prune -exec rm -rf -- {} +
+sudo find / \
+  \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path "$PWD" \) -prune -o \
+  -type d -name '*cache*' -prune -exec rm -rf -- {} +
 sudo install -d -m 0755 /var/cache/apt/archives
 sudo install -d -o _apt -g root -m 0700 /var/cache/apt/archives/partial
 ```
@@ -249,10 +248,10 @@ sudo tar \
   -cpf rootfs.tar.zstd -C / .
 ```
 
-This excludes runtime paths, s6-overlay, and `$PWD` including the archive.  
+This excludes runtime paths, s6-overlay, and `$PWD` (including the archive).  
 Other mounts are included.  
 Symlinks are not followed and sockets are skipped.  
-Host project files are not backed up.  
+Host files in `$PWD` are not backed up.  
 Keep the archive private.  
 Inspect it only after creation succeeds:  
 
@@ -260,26 +259,12 @@ Inspect it only after creation succeeds:
 sudo tar --zstd -tf rootfs.tar.zstd
 ```
 
-## Restore into a replacement
+## Restore
 
-Create a fresh container with the same architecture, Debian layout, and compatible user mapping.  
-Run from the same host project folder:  
-
-```bash
-podman run -it --hostname debian-restored --name debian-restored \
-  --userns=keep-id:uid=1000,gid=1000 --user=0:0 \
-  --volume "$PWD:/home/admin/host" \
-  --workdir /home/admin/host \
-  ghcr.io/parksnoopy/debian-slim-zsh:latest \
-  /usr/local/bin/as-admin /usr/bin/zsh -l
-```
-
-For desktop/nested access, reuse the full launch options with a new name and fresh data volumes.  
-Do not attach existing data volumes or other project mounts.  
-Restoration writes through them.  
-Inside as `admin`, stop application writers and inner containers.  
-Use the source container's `$HOME` and project path (`/home/admin/host`).  
-The archive must be in `$PWD`.  
+Run as `admin` inside a fresh target container from `/home/admin/host`, with `rootfs.tar.zstd` in `$PWD`.  
+Match the source architecture, Debian layout, user mapping, and `$HOME`.  
+Stop application writers and inner containers.  
+Do not attach existing data volumes or extra mounts, because restoration writes through them.  
 Run each pass only after the previous command succeeds.  
 
 **1. Add missing system files:**  
@@ -334,11 +319,11 @@ It is not a clean rollback.
 
 Check `dpkg --audit` and `sudo apt-get check` before package changes.  
 Restart and check files, ownership, sudo, and required tools.  
-Check ACL/xattr warnings even if tar succeeds.  
-Metadata needs compatible filesystems, mappings, and policies.  
+Check ACL/xattr warnings even if `tar` succeeds.  
+Metadata requires compatible filesystems, mappings, and policies.  
 SELinux labels follow destination policy.  
 Restored files may still be incompatible.  
-Keep the source and archive until verification succeeds.  
+Keep the source container and archive until verification succeeds.  
 
 # Install your preferred tools
 
