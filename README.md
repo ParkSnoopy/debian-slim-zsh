@@ -88,9 +88,9 @@ podman run -it \
   --runtime crun \
   --userns=keep-id:uid=1000,gid=1000 --user=0:0 \
   --group-add keep-groups \
-  --workdir /home/admin/workspace \
+  --workdir /home/admin/host \
   --volume debian-workspace-home:/home/admin \
-  --volume "$PWD:/home/admin/workspace" \
+  --volume "$PWD:/home/admin/host" \
   --volume debian-workspace-storage:/var/lib/containers \
   --mount "type=bind,src=${XDG_RUNTIME_DIR:?Set XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-1},dst=/run/user/1000/wayland-1,ro=true" \
   --mount "type=bind,src=${XDG_RUNTIME_DIR}/pipewire-0,dst=/run/user/1000/pipewire-0,ro=true" \
@@ -129,10 +129,8 @@ podman run -it \
   --runtime crun \
   --userns=keep-id:uid=1000,gid=1000 --user=0:0 \
   --group-add keep-groups \
-  --workdir /home/admin/workspace \
-  --volume debian-workspace-home:/home/admin \
-  --volume "$PWD:/home/admin/workspace" \
-  --volume debian-workspace-storage:/var/lib/containers \
+  --workdir /home/admin/host \
+  --volume "$PWD:/home/admin/host" \
   --mount 'type=bind,src=/tmp/.X11-unix,dst=/tmp/.X11-unix,ro=true' \
   --mount "type=bind,src=${XAUTHORITY:?Set XAUTHORITY to your X11 authority file},dst=/run/user/1000/Xauthority,ro=true" \
   --mount "type=bind,src=${XDG_RUNTIME_DIR:?Set XDG_RUNTIME_DIR}/pipewire-0,dst=/run/user/1000/pipewire-0,ro=true" \
@@ -195,7 +193,7 @@ podman start -ai debian-dev
 
 Packages and home files remain until container removal.  
 These examples omit `--rm`.  
-To share a project, add `--volume "$PWD:/home/admin/workspace" --workdir /home/admin/workspace` before the image name.  
+To share a project, add `--volume "$PWD:/home/admin/host" --workdir /home/admin/host` before the image name.  
 Guest writes affect the host folder.  
 On SELinux, add `:Z` only for a dedicated project folder, not your whole home.  
 For FUSE, add `--device /dev/fuse` and install its tools inside.  
@@ -210,7 +208,7 @@ See [migration verification limits](docs/USER_HELP.md#verification-limits).
 
 ## Archive the workspace
 
-Run as `admin` inside the source container, from `/home/admin/workspace`.  
+Run as `admin` inside the source container, from `/home/admin/host`.  
 Stop application writers and inner containers.  
 Do not change packages during backup.  
 This is not an atomic snapshot.  
@@ -270,8 +268,8 @@ Run from the same host project folder:
 ```bash
 podman run -it --hostname debian-restored --name debian-restored \
   --userns=keep-id:uid=1000,gid=1000 --user=0:0 \
-  --volume "$PWD:/home/admin/workspace" \
-  --workdir /home/admin/workspace \
+  --volume "$PWD:/home/admin/host" \
+  --workdir /home/admin/host \
   ghcr.io/parksnoopy/debian-slim-zsh:latest \
   /usr/local/bin/as-admin /usr/bin/zsh -l
 ```
@@ -280,7 +278,7 @@ For desktop/nested access, reuse the full launch options with a new name and fre
 Do not attach existing data volumes or other project mounts.  
 Restoration writes through them.  
 Inside as `admin`, stop application writers and inner containers.  
-Use the source container's `$HOME` and project path (`/home/admin/workspace`).  
+Use the source container's `$HOME` and project path (`/home/admin/host`).  
 The archive must be in `$PWD`.  
 Run each pass only after the previous command succeeds.  
 
