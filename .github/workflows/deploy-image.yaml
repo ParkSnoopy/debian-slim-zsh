@@ -4,8 +4,10 @@ name: Create and Publish a Docker Image
 on:
   push:
     branches: ['main']
+    paths-ignore: ['**.md']
   pull_request:
     branches: ['main']
+    paths-ignore: ['**.md']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

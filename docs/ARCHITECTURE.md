@@ -335,6 +335,7 @@ After testing, publication pushes the image and verifies the remote manifest or 
 Only then does it create the Git tag at the triggering commit and verify the remote ref. Existing Git tags are never replaced.
 
 Pull requests run the same build and checks under a local `{version}-pr-{run_id}` image tag without publication or sequence allocation.
+Pushes and pull requests that change only Markdown files (`**.md`) skip the workflow.
 Changing `.version` starts a separate sequence. Failed build or test runs create no publication tag.
 Do not infer a successful hosted run or publication from local syntax checks.
 
