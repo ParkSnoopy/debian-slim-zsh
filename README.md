@@ -220,11 +220,7 @@ Install `zstd` in both containers: `sudo apt-get update && sudo apt-get install 
 Optional cache cleanup for installed tools only, with custom sccache paths adjusted:  
 
 ```bash
-ccache --clear
-sccache --stop-server
-pip cache purge
-sudo apt-get clean
-rm -rf -- "${XDG_CACHE_HOME:-$HOME/.cache}"
+find / -type d -name '*cache*' -prune -exec rm -rf -- {} +
 ```
 
 Write `rootfs.tar.zstd` in `$PWD`, replacing an existing archive:  
