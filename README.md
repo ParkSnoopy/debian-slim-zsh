@@ -79,7 +79,7 @@ Remove unavailable devices, sockets, and associated environment options, includi
 #### Wayland
 
 The host must run a Wayland compositor.  
-`WAYLAND_DISPLAY` defaults to `wayland-0`.  
+`WAYLAND_DISPLAY` defaults to `wayland-1`.  
 
 ```bash
 podman run -it \
@@ -92,10 +92,10 @@ podman run -it \
   --volume debian-workspace-home:/home/admin \
   --volume "$PWD:/home/admin/workspace" \
   --volume debian-workspace-storage:/var/lib/containers \
-  --mount "type=bind,src=${XDG_RUNTIME_DIR:?Set XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-0},dst=/run/user/1000/wayland-0,ro=true" \
+  --mount "type=bind,src=${XDG_RUNTIME_DIR:?Set XDG_RUNTIME_DIR}/${WAYLAND_DISPLAY:-wayland-1},dst=/run/user/1000/wayland-1,ro=true" \
   --mount "type=bind,src=${XDG_RUNTIME_DIR}/pipewire-0,dst=/run/user/1000/pipewire-0,ro=true" \
   --mount "type=bind,src=${XDG_RUNTIME_DIR}/pulse/native,dst=/run/user/1000/pulse/native,ro=true" \
-  --env WAYLAND_DISPLAY=wayland-0 \
+  --env WAYLAND_DISPLAY=wayland-1 \
   --env GDK_BACKEND=wayland \
   --env QT_QPA_PLATFORM=wayland \
   --env PIPEWIRE_REMOTE=pipewire-0 \
