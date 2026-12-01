@@ -34,11 +34,12 @@ The original Ubuntu image used dumb-init, not systemd.
 
 ## Image and process layout
 
-The image uses `debian:13-slim` and the s6-overlay version declared in the Containerfile.
+The image uses `debian:13-slim` and copies the latest s6-overlay release from a build stage.
 The base provides Debian 13's `trixie`, `trixie-security`, and `trixie-updates` sources.
 The build installs timezone data but does not set `TZ` or select a custom system timezone.
 `src/.zshenv` supplies the shell's timezone default and preserves a nonempty runtime `TZ` override.
-The build verifies fixed SHA-256 checksums for the noarch archive and the selected amd64 or arm64 archive.
+The s6-overlay build stage resolves the latest upstream release and verifies its noarch and amd64 or arm64 SHA-256 files.
+The final stage copies the extracted tree from that build stage.
 Other architectures fail explicitly.
 `DEBIAN_FRONTEND=noninteractive` applies only to build-time package installation.
 
@@ -330,7 +331,7 @@ Pushes to `main` publish matching Git and image tags as `{version}-{sequence:03d
 The sequence advances from the highest matching remote Git tag, not the workflow run number or date.
 The full image reference is `ghcr.io/parksnoopy/debian-slim-zsh:{version}-{sequence:03d}`.
 The concurrency group serializes main-branch runs and queues pending runs without canceling the active publication.
-After testing, publication pushes the image and verifies its remote configuration digest against the loaded image.
+After testing, publication pushes the image and verifies the remote manifest or configuration digest against the loaded image.
 Only then does it create the Git tag at the triggering commit and verify the remote ref. Existing Git tags are never replaced.
 
 Pull requests run the same build and checks under a local `{version}-pr-{run_id}` image tag without publication or sequence allocation.

@@ -138,8 +138,12 @@ jobs:
         run: |
           set -euo pipefail
           docker push "$TEST_IMAGE"
-          remote_id="$(docker manifest inspect "$TEST_IMAGE" | jq -er '.config.digest')"
-          [[ "$remote_id" == "$(docker image inspect --format '{{.Id}}' "$TEST_IMAGE")" ]]
+          local_id="$(docker image inspect --format '{{.Id}}' "$TEST_IMAGE")"
+          remote_digest="$(docker buildx imagetools inspect "$TEST_IMAGE" --format '{{json .Manifest}}' | jq -er '.digest')"
+          if [[ "$remote_digest" != "$local_id" ]]; then
+            remote_config="$(docker manifest inspect "$TEST_IMAGE" | jq -er '.config.digest')"
+            [[ "$remote_config" == "$local_id" ]]
+          fi
 
       - name: bash - Publish Git Tag
         if: github.event_name == 'push'

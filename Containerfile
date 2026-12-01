@@ -1,6 +1,37 @@
-FROM debian:13-slim
+FROM debian:13-slim AS s6-overlay
 
-ARG S6_OVERLAY_VERSION=3.2.3.2
+RUN apt-get update && \
+	DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+		ca-certificates curl xz-utils
+
+ADD https://github.com/just-containers/s6-overlay/releases/latest/download/s6-overlay-noarch.tar.xz.sha256 /tmp/s6-latest.sha256
+
+RUN set -eu; \
+	case "$(dpkg --print-architecture)" in \
+		amd64) arch=x86_64 ;; \
+		arm64) arch=aarch64 ;; \
+		*) echo 'Unsupported s6-overlay architecture' >&2; exit 1 ;; \
+	esac; \
+	latest_url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+		https://github.com/just-containers/s6-overlay/releases/latest)"; \
+	version="${latest_url##*/v}"; \
+	case "$version" in \
+		''|.*|*.|*[!0-9.]*) echo "Unexpected s6-overlay release URL: $latest_url" >&2; exit 1 ;; \
+	esac; \
+	url="https://github.com/just-containers/s6-overlay/releases/download/v${version}"; \
+	mkdir -p /s6-root/usr/local/share/debian-slim-zsh; \
+	cd /tmp; \
+	curl -fsSL "$url/s6-overlay-noarch.tar.xz" -o s6-overlay-noarch.tar.xz; \
+	curl -fsSL "$url/s6-overlay-noarch.tar.xz.sha256" -o s6-overlay-noarch.tar.xz.sha256; \
+	curl -fsSL "$url/s6-overlay-$arch.tar.xz" -o "s6-overlay-$arch.tar.xz"; \
+	curl -fsSL "$url/s6-overlay-$arch.tar.xz.sha256" -o "s6-overlay-$arch.tar.xz.sha256"; \
+	sha256sum -c s6-overlay-noarch.tar.xz.sha256; \
+	sha256sum -c "s6-overlay-$arch.tar.xz.sha256"; \
+	tar -C /s6-root -Jxpf s6-overlay-noarch.tar.xz; \
+	tar -C /s6-root -Jxpf "s6-overlay-$arch.tar.xz"; \
+	printf '%s\n' "$version" > /s6-root/usr/local/share/debian-slim-zsh/s6-overlay-version
+
+FROM debian:13-slim
 
 ENV LANG=en_US.UTF-8 \
 	DO_NOT_TRACK=1 \
@@ -14,28 +45,12 @@ COPY rootfs/ /
 RUN chmod 755 /usr/sbin/policy-rc.d /usr/local/bin/as-admin && \
 	apt-get update && \
 	DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-		ca-certificates curl locales procps sudo tmux tzdata util-linux xz-utils zsh && \
+		ca-certificates curl locales procps sudo tmux tzdata util-linux zsh && \
 	echo 'en_US.UTF-8 UTF-8' > /etc/locale.gen && \
 	locale-gen && \
 	rm -rf /var/lib/apt/lists/*
 
-RUN set -eu; \
-	case "$(dpkg --print-architecture)" in \
-		amd64) arch=x86_64; checksum=e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8aa2408 ;; \
-		arm64) arch=aarch64; checksum=b17f17a82e7a515c682a91edaf2ffdabb73f891981b6c1fd712115693a2f8b4c ;; \
-		*) echo 'Unsupported s6-overlay architecture' >&2; exit 1 ;; \
-	esac; \
-	url="https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}"; \
-	cd /tmp; \
-	curl -fsSL "$url/s6-overlay-noarch.tar.xz" -o s6-overlay-noarch.tar.xz; \
-	curl -fsSL "$url/s6-overlay-$arch.tar.xz" -o s6-overlay-arch.tar.xz; \
-	echo '5379750ed30a84bbd2e2dd74847ba6b5bd29cd0b2e3ea2ec58049b57eb2eda12  s6-overlay-noarch.tar.xz' | sha256sum -c -; \
-	echo "$checksum  s6-overlay-arch.tar.xz" | sha256sum -c -; \
-	tar -C / -Jxpf s6-overlay-noarch.tar.xz; \
-	tar -C / -Jxpf s6-overlay-arch.tar.xz; \
-	rm s6-overlay-noarch.tar.xz s6-overlay-arch.tar.xz; \
-	mkdir -p /usr/local/share/debian-slim-zsh; \
-	echo "$S6_OVERLAY_VERSION" > /usr/local/share/debian-slim-zsh/s6-overlay-version
+COPY --from=s6-overlay /s6-root/ /
 
 COPY src/init.sh src/.zshenv src/.zshrc /etc/skel/
 COPY src/_init.sh /usr/local/share/zsh/site-functions/_init.sh

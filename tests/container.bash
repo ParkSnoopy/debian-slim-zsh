@@ -28,6 +28,7 @@ trap '"$ENGINE" rm -f "$NAME" "$NAME-signal" "$NAME-tmux" >/dev/null 2>&1; rm -r
 		[[ "$XDG_RUNTIME_DIR" == /run/user/1000 ]]
 		[[ "$(stat -c %u:%g:%a "$XDG_RUNTIME_DIR")" == 1000:1000:700 ]]
 		[[ "$(cat /proc/1/comm)" == s6-svscan ]]
+		[[ "$(cat /usr/local/share/debian-slim-zsh/s6-overlay-version)" =~ ^[0-9]+(\.[0-9]+)+$ ]]
 		[[ -z "${DEBIAN_FRONTEND+x}" ]]
 		[[ "$(sudo -n id -u)" == 0 ]]
 		[[ " $(sudo -n id -G) " == *" 1234 "* ]]
